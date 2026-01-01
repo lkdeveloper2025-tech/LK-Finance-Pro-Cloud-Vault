@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LK FINANCE PRO | 2026</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        :root { 
+            --primary: #6c5ce7; --income: #00b894; --fixed: #e67e22; 
+            --expense: #d63031; --savings: #0984e3; --bg: #f0f2f5; 
+        }
+        
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 10px; color: #2d3436; }
+        .container { max-width: 500px; margin: auto; display: none; }
+
+        /* Login */
+        .login-card { background: white; padding: 40px; border-radius: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; margin-top: 50px; }
+        
+        /* Dashboard */
+        .balance-card { background: linear-gradient(135deg, var(--primary), #8e44ad); color: white; padding: 25px; border-radius: 25px; text-align: center; margin-bottom: 15px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .stat-card { background: white; padding: 15px; border-radius: 18px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
+        
+        /* Progress Bar */
+        .p-wrap { background: rgba(255,255,255,0.25); height: 8px; border-radius: 10px; margin-top: 15px; overflow: hidden; }
+        .p-fill { height: 100%; width: 0%; background: white; transition: 1s ease-in-out; }
+
+        /* Buttons & Forms */
+        .form-card { background: white; padding: 20px; border-radius: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        input, select { width: 100%; padding: 14px; margin-bottom: 12px; border: 1px solid #edf2f7; border-radius: 12px; font-size: 16px; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 12px; background: var(--primary); color: white; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .print-btn { background: #2d3436; margin-top: 10px; }
+
+        /* List Items */
+        .item { display: flex; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid #f1f1f1; align-items: center; }
+        .cat-tag { font-size: 9px; font-weight: 900; padding: 3px 7px; border-radius: 5px; color: white; }
+
+        /* Print Style - Κρύβει τα πάντα εκτός από τον πίνακα στην εκτύπωση */
+        @media print {
+            .container, .login-wrap, .form-card, button, #loginPage { display: none !important; }
+            #printArea { display: block !important; }
+            body { background: white; }
+        }
+        
+        #printArea { display: none; padding: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage" style="height:90vh; display:flex; align-items:center; justify-content:center;">
+    <div class="login-card">
+        <h2 style="margin:0;">LK FINANCE PRO</h2>
+        <p style="color:#636e72;">Cloud Banking System</p>
+        <input type="text" id="username" placeholder="Όνομα Χρήστη">
+        <input type="password" id="userKey" placeholder="Κωδικός Vault">
+        <button onclick="login()">ΕΙΣΟΔΟΣ</button>
+    </div>
+</div>
+
+<div id="appPage" class="container">
+    <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <span id="userTag" style="font-weight: 800; color: var(--primary);"></span>
+        <button onclick="location.reload()" style="width:auto; padding:5px 10px; background:#ddd; color:black;">LOGOUT</button>
+    </div>
+
+    <div class="balance-card">
+        <small>ΔΙΑΘΕΣΙΜΑ ΓΙΑ ΞΟΔΕΜΑ</small>
+        <div id="sumSafe" style="font-size: 35px; font-weight: 900;">0.00€</div>
+        <div id="status" style="font-size: 12px;">Ενημέρωση...</div>
+        <div class="p-wrap"><div id="pBar" class="p-fill"></div></div>
+    </div>
+
+    <div class="grid">
+        <div class="stat-card"><small>ΕΣΟΔΑ</small><div id="sumInc" style="color:var(--income); font-weight:900;">0€</div></div>
+        <div class="stat-card"><small>ΠΑΓΙΑ</small><div id="sumFix" style="color:var(--fixed); font-weight:900;">0€</div></div>
+        <div class="stat-card"><small>ΕΞΟΔΑ</small><div id="sumExp" style="color:var(--expense); font-weight:900;">0€</div></div>
+        <div class="stat-card"><small>ΑΠΟΤΑΜΙΕΥΣΗ</small><div id="sumGoal" style="color:var(--savings); font-weight:900;">0€</div></div>
+    </div>
+
+    <div class="form-card">
+        <input type="text" id="desc" placeholder="Περιγραφή">
+        <input type="number" id="amt" placeholder="Ποσό €">
+        <select id="cat">
+            <option value="inc">💰 ΕΣΟΔΟ</option>
+            <option value="fix">🏠 ΠΑΓΙΟ</option>
+            <option value="exp">🛒 ΕΞΟΔΟ</option>
+            <option value="goal">💎 ΑΠΟΤΑΜΙΕΥΣΗ</option>
+        </select>
+        <button onclick="add()">ΚΑΤΑΧΩΡΗΣΗ</button>
+        <button class="print-btn" onclick="printReport()">🖨️ ΕΚΤΥΠΩΣΗ / ΑΠΟΘΗΚΕΥΣΗ PDF</button>
+        
+        <div id="list" style="margin-top: 20px;"></div>
+    </div>
+</div>
+
+<div id="printArea">
+    <h1 id="printTitle"></h1>
+    <h3 id="printSummary"></h3>
+    <table id="printTable">
+        <thead>
+            <tr>
+                <th>Ημερομηνία</th>
+                <th>Περιγραφή</th>
+                <th>Κατηγορία</th>
+                <th>Ποσό</th>
+            </tr>
+        </thead>
+        <tbody id="printBody"></tbody>
+    </table>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyD8EBoKxKalO36JYbGs5TRFLBITLtRZK24",
+        authDomain: "lk-inventory-pro.firebaseapp.com",
+        projectId: "lk-inventory-pro",
+        storageBucket: "lk-inventory-pro.firebasestorage.app",
+        messagingSenderId: "63494678616",
+        appId: "1:63494678616:web:a6d72b86d1bb7d33ee422d"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let data = [];
+    let myKey = "";
+    let myName = "";
+
+    async function login() {
+        myName = document.getElementById('username').value;
+        myKey = document.getElementById('userKey').value;
+        if(!myName || !myKey) return;
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('appPage').style.display = 'block';
+        document.getElementById('userTag').innerText = "ΧΡΗΣΤΗΣ: " + myName;
+        load();
+    }
+
+    function add() {
+        const desc = document.getElementById('desc').value;
+        const amt = parseFloat(document.getElementById('amt').value) || 0;
+        const cat = document.getElementById('cat').value;
+        if(!desc || amt <= 0) return;
+        data.unshift({ desc, amt, cat, date: new Date().toLocaleDateString('el-GR') });
+        render(); save();
+        document.getElementById('desc').value = ''; document.getElementById('amt').value = '';
+    }
+
+    function render() {
+        const listDiv = document.getElementById('list');
+        listDiv.innerHTML = '';
+        let inc = 0, fix = 0, exp = 0, goal = 0;
+
+        const catNames = { inc:'ΕΣΟΔΟ', fix:'ΠΑΓΙΟ', exp:'ΕΞΟΔΟ', goal:'ΑΠΟΤΑΜΙΕΥΣΗ' };
+        const colors = { inc:'var(--income)', fix:'var(--fixed)', exp:'var(--expense)', goal:'var(--savings)' };
+
+        data.forEach((item, i) => {
+            if(item.cat === 'inc') inc += item.amt;
+            else if(item.cat === 'fix') fix += item.amt;
+            else if(item.cat === 'goal') goal += item.amt;
+            else exp += item.amt;
+
+            listDiv.innerHTML += `
+                <div class="item">
+                    <div><span class="cat-tag" style="background:${colors[item.cat]}">${catNames[item.cat]}</span><br><b>${item.desc}</b><small>${item.date}</small></div>
+                    <div style="text-align:right;"><span style="font-weight:bold;">${item.cat==='inc'?'':'-'}${item.amt.toFixed(2)}€</span><br><button onclick="del(${i})" style="width:auto; padding:2px; background:none; color:red; font-size:10px;">ΔΙΑΓΡΑΦΗ</button></div>
+                </div>`;
+        });
+
+        const safe = inc - fix - exp - goal;
+        document.getElementById('sumInc').innerText = inc.toFixed(2) + "€";
+        document.getElementById('sumFix').innerText = fix.toFixed(2) + "€";
+        document.getElementById('sumExp').innerText = exp.toFixed(2) + "€";
+        document.getElementById('sumGoal').innerText = goal.toFixed(2) + "€";
+        document.getElementById('sumSafe').innerText = safe.toFixed(2) + "€";
+        
+        const perc = inc > 0 ? ((fix+exp+goal)/inc)*100 : 0;
+        document.getElementById('pBar').style.width = Math.min(perc, 100) + "%";
+        document.getElementById('status').innerText = "Χρήση: " + perc.toFixed(0) + "%";
+    }
+
+    function printReport() {
+        const printBody = document.getElementById('printBody');
+        printBody.innerHTML = '';
+        
+        document.getElementById('printTitle').innerText = "ΑΝΑΦΟΡΑ ΟΙΚΟΝΟΜΙΚΩΝ - " + myName;
+        document.getElementById('printSummary').innerText = "Υπόλοιπο: " + document.getElementById('sumSafe').innerText;
+
+        data.forEach(item => {
+            const row = `<tr><td>${item.date}</td><td>${item.desc}</td><td>${item.cat.toUpperCase()}</td><td>${item.amt.toFixed(2)}€</td></tr>`;
+            printBody.innerHTML += row;
+        });
+
+        window.print();
+    }
+
+    async function del(i) { if(confirm("Διαγραφή;")) { data.splice(i, 1); render(); save(); } }
+    async function save() { await db.collection('finance_vaults').doc(myKey).set({ data }); }
+    async function load() {
+        const doc = await db.collection('finance_vaults').doc(myKey).get();
+        if(doc.exists) { data = doc.data().data; render(); }
+    }
+</script>
+</body>
+</html>
